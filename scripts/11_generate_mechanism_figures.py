@@ -28,6 +28,13 @@ SPLITVAR_DIR = Path("data/results/split_variance")
 OUTPUT_DIR = Path("figures")
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+
+def data_ylim(ax, lows, highs, below=3.0, above=4.0):
+    """Y-axis range that follows the data (the old fixed ranges were set for
+    the pre-correction numbers and cut off the corrected ones)."""
+    lo = 5 * np.floor((np.min(lows) - below) / 5)
+    ax.set_ylim(lo, np.max(highs) + above)
+
 DPI = 300
 BLUE, ORANGE, GREEN, RED = "#4C72B0", "#DD8452", "#55A868", "#C44E52"
 # ======================================================================
@@ -59,7 +66,8 @@ def fig5_shuffle_test():
                  "Destroying packet order does not degrade performance")
     ax.set_xticks(x)
     ax.set_xticklabels(models)
-    ax.set_ylim(85, 102)
+    data_ylim(ax, np.r_[ordered - ord_err, shuffled - shf_err],
+              np.r_[ordered + ord_err, shuffled + shf_err])
     ax.legend(loc="lower right")
     ax.bar_label(b1, fmt="%.2f", padding=3, fontsize=8)
     ax.bar_label(b2, fmt="%.2f", padding=3, fontsize=8)
@@ -93,7 +101,7 @@ def fig6_aggregation_decomposition():
     ax.set_ylabel("Noisy-Test Accuracy (%)")
     ax.set_title("Where the Robustness Comes From\n"
                  "(Random Forest, identical underlying windows)")
-    ax.set_ylim(70, 112)
+    data_ylim(ax, vals - errs, vals + errs, above=14.0)
     for i, (v, e) in enumerate(zip(vals, errs)):
         ax.text(i, v + e + 0.6, f"{v:.2f}", ha="center", fontsize=9,
                 fontweight="bold")
@@ -145,10 +153,10 @@ def fig7_window_sweep():
     ax.set_xlabel("Window size W (packets averaged)")
     ax.set_ylabel("Accuracy (%)")
     ax.set_title("Window-Size Sweep (mean-pooled, input dimensionality fixed)\n"
-                 "Aggregation helps only under noise, with diminishing returns")
+                 "Aggregation helps most under noise, with diminishing returns")
     ax.set_xticks(W)
-    ax.set_ylim(75, 102)
-    ax.legend(loc="center right")
+    data_ylim(ax, np.r_[noisy - noisy_err, clean], np.r_[noisy + noisy_err, clean])
+    ax.legend(loc="lower right")
     ax.grid(linestyle="--", alpha=0.4)
     for w_, v in zip(W, noisy):
         ax.annotate(f"{v:.1f}", (w_, v), textcoords="offset points",
@@ -179,9 +187,10 @@ def fig8_variance_decomposition():
     ax.set_xticks(x)
     ax.set_xticklabels([f"split {s}" for s in split_seeds])
     ax.set_ylabel("Noisy-Test Accuracy (%)")
-    ax.set_title("Per-Split Performance\n(gap holds on every partition)")
-    ax.set_ylim(85, 102)
-    ax.legend(loc="lower right")
+    ax.set_title("Per-Split Performance")
+    split_means = raw.groupby(["model", "split_seed"])["accuracy_noisy"].mean() * 100
+    data_ylim(ax, split_means.values, split_means.values)
+    ax.legend(loc="upper right")
     ax.grid(axis="y", linestyle="--", alpha=0.4)
 
     # right: variance sources
@@ -199,7 +208,7 @@ def fig8_variance_decomposition():
     ax.set_xticks(x2)
     ax.set_xticklabels(models)
     ax.set_ylabel("Standard deviation (percentage points)")
-    ax.set_title("Variance Sources\n(split variance exceeds seed variance)")
+    ax.set_title("Variance Sources")
     ax.bar_label(b1, fmt="%.3f", padding=2, fontsize=8)
     ax.bar_label(b2, fmt="%.3f", padding=2, fontsize=8)
     ax.legend()
