@@ -277,8 +277,8 @@ order does not matter, and no architecture is clearly better than the others.
 
 Presented orally at the 19th International Conference on Computer Science and Information Technology
 (ICCSIT 2026), Paris, France, September 25-27, 2026 (Paper ID ZX1060). The
-slides in [`slides/`](slides/) are the version presented at the conference and
-show the original, pre-correction numbers.
+slides in [`slides/`](slides/) have been updated with the corrected results;
+slide 2 of each deck explains the correction.
 
 [![Certificate for Oral Presentation, ICCSIT 2026](docs/ICCSIT_2026_Oral_Presentation_Certificate.png)](docs/ICCSIT_2026_Oral_Presentation_Certificate.pdf)
 
