@@ -3,9 +3,10 @@ Stage 9 — Mean-Pooling Baseline and Window-Size Sweep.
 
 CONTEXT
 The shuffle test (08) showed packet ORDER contributes nothing: shuffling
-within windows left Random Forest essentially unchanged and actually
-IMPROVED the Transformer. Combined with the redundancy diagnostic
-(within/between window variance ratio ~0.058), this points to
+within windows leaves both Random Forest and the Transformer unchanged
+within seed-to-seed noise. Combined with the redundancy diagnostic
+(within/between window variance ratio ~0.34 after the December 2026
+missing-value correction; ~0.058 before it), this points to
 noise-averaging over redundant packets as the mechanism behind the
 robustness gains - not temporal learning.
 

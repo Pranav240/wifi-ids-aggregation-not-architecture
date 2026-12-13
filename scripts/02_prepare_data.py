@@ -12,12 +12,20 @@ WHAT THIS DOES
    session grouping the earlier label-block approach was a proxy for.
 3. Sorts each session by frame.time_relative, builds NON-OVERLAPPING
    windows of WINDOW_SIZE consecutive packets within each session only.
-4. Sanitizes inf/NaN BEFORE any float32 cast (fixes the earlier overflow
-   crash).
+4. Sanitizes inf to NaN BEFORE any float32 cast (fixes the earlier overflow
+   crash). Missing values stay NaN until after the split.
 5. Applies capped stratified sampling per class (not full equalization).
-6. Splits by window into train/val/test, scales using train only.
+6. Splits by window into train/val/test. Fills missing values with one
+   median per feature computed on training windows only, then scales using
+   train only.
 7. Saves three formats: windowed (Transformer), flattened (ablation
    baselines), single-packet (primary baseline comparison).
+
+MISSING VALUES (corrected December 2026)
+An earlier version filled NaN inside build_windows_for_folder() with a median
+computed per attack folder. The folder is the class label, so the filled
+value leaked the label into the features. The fill now happens once, in
+split_and_save(), from training windows only and without the label.
 """
 
 import os
@@ -220,25 +228,10 @@ def build_windows_for_folder(df, feature_cols):
         return None, None, None
 
     X = np.concatenate(windows, axis=0)
-    # impute remaining NaN (from inf-sanitization or missing columns) with
-    # per-feature median computed on this folder's data — final imputation
-    # happens again properly at the scaling stage using train-only stats;
-    # this is just to keep intermediate arrays finite. Columns that are
-    # entirely NaN in this folder (e.g. a feature never populated for this
-    # attack type) fall back to 0 explicitly, rather than letting
-    # nanmedian warn and return NaN for them.
-    flat = X.reshape(-1, X.shape[-1])
-    all_nan_cols = np.all(np.isnan(flat), axis=0)
-    col_median = np.zeros(flat.shape[1], dtype=np.float64)
-    if not all_nan_cols.all():
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", category=RuntimeWarning)
-            valid_medians = np.nanmedian(flat[:, ~all_nan_cols], axis=0)
-        col_median[~all_nan_cols] = valid_medians
-    # all_nan_cols entries stay at 0.0 by initialization
-    inds = np.where(np.isnan(X))
-    if len(inds[0]) > 0:
-        X[inds] = np.take(col_median, inds[2])
+    # Missing values (NaN, including sanitized inf) are left as NaN here.
+    # They must NOT be filled per folder: the folder is the class label, so
+    # any per-folder statistic leaks the label. split_and_save() fills them
+    # from training windows only.
 
     y = np.array(labels)
     return X.astype(np.float32), y, feature_cols
@@ -311,6 +304,17 @@ def split_and_save(X_windowed, y, feature_cols):
     )
     print(f"\nSplit -> train: {len(idx_train)}, val: {len(idx_val)}, test: {len(idx_test)}")
 
+    # Fill missing values with one median per feature, computed from the
+    # observed values in TRAINING windows only (no label, no val/test data).
+    # A feature with no observed training value is filled with 0.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        fill_values = np.nanmedian(X_windowed[idx_train].reshape(-1, n_feat), axis=0)
+    fill_values = np.nan_to_num(fill_values, nan=0.0).astype(np.float32)
+    missing = np.isnan(X_windowed)
+    print(f"Missing values filled with train-only medians: {missing.mean():.1%} of all values")
+    X_windowed = np.where(missing, fill_values, X_windowed).astype(np.float32)
+
     scaler = StandardScaler()
     scaler.fit(X_windowed[idx_train].reshape(-1, n_feat))
 
@@ -378,6 +382,10 @@ def split_and_save(X_windowed, y, feature_cols):
         "window_label_rule": "majority label within window (ties -> first "
                               "in np.unique order); sessions may straddle "
                               "normal->attack transitions",
+        "missing_value_fill": "one median per feature from training windows "
+                              "only (0 if never observed in training)",
+        "missing_value_share": float(missing.mean()),
+        "missing_value_fill_values": dict(zip(feature_cols, map(float, fill_values))),
     }
     with open(OUTPUT_DIR / "dataset_info.json", "w") as f:
         json.dump(info, f, indent=2)

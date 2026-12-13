@@ -1,4 +1,4 @@
 representation,input_dim,noisy_accuracy,step_order,result_basis,source
-Single packet,18,81.98,1,stage 09 representation test,README.md
-Mean-pooled window,18,92.98,2,stage 09 representation test,README.md
-Flattened window,180,97.97,3,stage 09 representation test,README.md
+Single packet,18,69.25,1,stage 09 representation test,README.md
+Mean-pooled window,18,77.62,2,stage 09 representation test,README.md
+Flattened window,180,85.95,3,stage 09 representation test,README.md

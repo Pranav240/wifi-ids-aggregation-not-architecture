@@ -1,5 +1,8 @@
 # Power BI report: Wi-Fi IDS noise robustness
 
+> **Correction (December 2026).** The paper's original results were inflated by a missing-value fill that leaked the
+> class label (see the repo `README.md`, "Correction notes"). This pack has been rebuilt from the corrected README.
+
 Report pack for the ICCSIT 2026 paper repo. It answers three questions with the repo's own numbers:
 (1) which models hold up best on noisy Wi-Fi traffic, (2) how much of the gain comes from aggregating packets
 rather than from the model, and (3) whether packet order matters.
@@ -20,13 +23,13 @@ exist in the repo is the `README.md` result tables, so the five result CSVs are 
 
 | File | Source | Rows | Result basis | Date range |
 |---|---|---|---|---|
-| `fact_wifi_model_results.csv` | `README.md` "Results summary" table | 11 | 3-seed mean, primary split | not dated |
+| `fact_wifi_model_results.csv` | `README.md` "Results summary" table | 11 | single run (seed 42), primary split | not dated |
 | `fact_wifi_decomposition.csv` | `README.md` "Where the robustness actually comes from" table | 3 | stage 09 representation test | not dated |
 | `fact_wifi_window_sweep.csv` | `README.md` window-size sweep bullet | 4 | stage 09 window sweep | not dated |
 | `fact_wifi_shuffle.csv` | `README.md` "Ordering contributes nothing" table | 2 | stage 08 shuffle test | not dated |
-| `fact_wifi_variance.csv` | `README.md` "Uncertainty" table | 2 | stage 10 split variance | not dated |
-| `dim_repo.csv` | `git log` / `git ls-tree` | 1 | - | 2026-10-08 to 2026-10-08 |
-| `fact_commits.csv` | `git log` (merge commits and commits touching only `powerbi/` left out) | 3 | - | 2026-10-08 to 2026-10-08 |
+| `fact_wifi_variance.csv` | `README.md` "Uncertainty" table | 4 | stage 10 split variance | not dated |
+| `dim_repo.csv` | `git log` / `git ls-tree` | 1 | - | 2026-10-08 to 2026-12-13 |
+| `fact_commits.csv` | `git log` (merge commits and commits touching only `powerbi/` left out) | 9 | - | 2026-10-08 to 2026-12-13 |
 | `fact_repo_language.csv` | `git ls-tree` line counts (`powerbi/` left out) | 3 | - | snapshot at export |
 
 Row counts (checked by `test_pack.py`):
@@ -38,28 +41,28 @@ Row counts (checked by `test_pack.py`):
 | fact_wifi_decomposition | 3 |
 | fact_wifi_window_sweep | 4 |
 | fact_wifi_shuffle | 2 |
-| fact_wifi_variance | 2 |
+| fact_wifi_variance | 4 |
 | dim_repo | 1 |
-| fact_commits | 3 |
+| fact_commits | 9 |
 | fact_repo_language | 3 |
 <!-- rows:end -->
 
-The three git tables describe a repo with 3 commits on a single day (2026-10-08). No page uses them
+The three git tables describe a repo with 9 commits on 4 days (2026-10-08 to 2026-12-13). No page uses them
 (see "Report pages"). They are kept so the original queries and measures keep working.
 
 ### Result basis
 
 The same model and setting has different values in different experiments, and the README does not say why. For example, Random
-Forest 10-packet noisy accuracy is 97.74 (3-seed mean), 97.97 (stage 09) and 97.63 (stage 10). Each result row therefore carries a
+Forest 10-packet noisy accuracy is 85.51 (single run), 85.95 (stage 09) and 85.77 (stage 10). Each result row therefore carries a
 `result_basis` naming the README passage it came from, **every visual title states the basis, and no page uses two bases**.
 
 | result_basis | Table | README passage |
 |---|---|---|
-| 3-seed mean, primary split | `fact_wifi_model_results` | "Noisy-test accuracy, averaged over 3 model seeds on the primary split" |
+| single run (seed 42), primary split | `fact_wifi_model_results` | "Noisy-test accuracy, single run (seed 42) on the primary split" |
 | stage 09 representation test | `fact_wifi_decomposition` | "Decomposed via mean-pooling (stage 09)" |
-| stage 09 window sweep | `fact_wifi_window_sweep` | window-size sweep bullet (W=1: 79.3, W=2: 84.6, W=5: 91.5, W=10: 92.8) |
+| stage 09 window sweep | `fact_wifi_window_sweep` | window-size sweep bullet (W=1: 67.7, W=2: 72.9, W=5: 75.9, W=10: 78.7) |
 | stage 08 shuffle test | `fact_wifi_shuffle` | "Shuffling packet order within each window (stage 08)" |
-| stage 10 split variance | `fact_wifi_variance` | "Split variance exceeds model-seed variance (stage 10)" |
+| stage 10 split variance | `fact_wifi_variance` | "Uncertainty" table: 3 data splits × 2 model seeds (stage 10, plus CNN and LSTM under the same protocol) |
 
 `check_measures.py` fails if a row has a `source` or `result_basis` outside its allowed lists, or if a table holds more than one basis.
 
@@ -70,7 +73,7 @@ One blank query per block in `queries.pq`, all reading `DataFolder & "\<file>.cs
 - `dim_repo`: one row for the repo (name, URL, first/last commit, file and line counts).
 - `fact_commits`: one row per commit, plus a `commit_kind` column (Fix / Test / Docs / Other) from the first 12 characters of the message.
 - `fact_repo_language`: lines of code per language.
-- `fact_wifi_model_results`: model x context noisy accuracy (3-seed mean), typed, with `result_basis`.
+- `fact_wifi_model_results`: model x context noisy accuracy (single run, seed 42), typed, with `result_basis`.
 - `fact_wifi_decomposition`: single packet / mean-pooled / flattened accuracy, typed, with `step_order` and `result_basis`.
 - `fact_wifi_window_sweep`: accuracy by window size, typed, with `result_basis`.
 - `fact_wifi_shuffle`: ordered vs shuffled accuracy and delta per model, typed, with `result_basis`.
@@ -95,7 +98,7 @@ Formulas are copied from `measures.dax` (`test_pack.py` checks every one appears
 | Basis (window sweep) | Same, for the window-sweep table. | `SELECTEDVALUE ( fact_wifi_window_sweep[result_basis], "MIXED BASES - do not read" )` |
 | Basis (shuffle test) | Same, for the shuffle-test table. | `SELECTEDVALUE ( fact_wifi_shuffle[result_basis], "MIXED BASES - do not read" )` |
 | Basis (split variance) | Same, for the split-variance table. | `SELECTEDVALUE ( fact_wifi_variance[result_basis], "MIXED BASES - do not read" )` |
-| Best Noisy Accuracy | Highest noisy-test accuracy among the rows in view (97.74, Random Forest 10-packet, with no slicer). | `MAX ( fact_wifi_model_results[noisy_accuracy] )` |
+| Best Noisy Accuracy | Highest noisy-test accuracy among the rows in view (87.78, CNN 10-packet, with no slicer). | `MAX ( fact_wifi_model_results[noisy_accuracy] )` |
 | Context Gain (matched models, pts) | Average 10-packet accuracy minus average single-packet accuracy, using only models that have both rows (the Transformer has no single-packet row). | `VAR SingleModels = CALCULATETABLE ( VALUES ( fact_wifi_model_results[model] ), fact_wifi_model_results[context] = "Single-packet" ) RETURN CALCULATE ( AVERAGE ( fact_wifi_model_results[noisy_accuracy] ), fact_wifi_model_results[context] = "10-packet", KEEPFILTERS ( fact_wifi_model_results[model] IN SingleModels ) ) - CALCULATE ( AVERAGE ( fact_wifi_model_results[noisy_accuracy] ), fact_wifi_model_results[context] = "Single-packet" )` |
 | Aggregation Gain (pts) | Mean-pooled window accuracy minus single-packet accuracy: what averaging the packets in a window adds. | `CALCULATE ( MAX ( fact_wifi_decomposition[noisy_accuracy] ), fact_wifi_decomposition[representation] = "Mean-pooled window" ) - CALCULATE ( MAX ( fact_wifi_decomposition[noisy_accuracy] ), fact_wifi_decomposition[representation] = "Single packet" )` |
 | Beyond-Average Gain (pts) | Flattened window accuracy minus mean-pooled accuracy: what keeping each packet adds beyond their average. | `CALCULATE ( MAX ( fact_wifi_decomposition[noisy_accuracy] ), fact_wifi_decomposition[representation] = "Flattened window" ) - CALCULATE ( MAX ( fact_wifi_decomposition[noisy_accuracy] ), fact_wifi_decomposition[representation] = "Mean-pooled window" )` |
@@ -107,27 +110,27 @@ Formulas are copied from `measures.dax` (`test_pack.py` checks every one appears
 
 ### Needs my review
 
-- **Context Gain (matched models, pts)**: the most complex measure (a VAR table plus KEEPFILTERS). Its card matched `check_measures.py` (17.03) on 2026-10-22; if a card ever differs, this is the first suspect.
+- **Context Gain (matched models, pts)**: the most complex measure (a VAR table plus KEEPFILTERS). Its card matched `check_measures.py` on 2026-10-22 (17.03, pre-correction data) and again on 2026-12-13 (18.10); if a card ever differs, this is the first suspect.
 - **Seed Std**: Meaningless as a single card because it sums over models.
 - **Split Std**: Same: only valid split by model.
 
 ### Headline numbers
 
 `check_measures.py` prints these. They are the values the Power BI cards should show.
-**Confirmed against Power BI Desktop on 2026-10-22:** all five cards below showed these values. The other measures were not compared one by one.
+**Confirmed against Power BI Desktop on 2026-12-13** (after refreshing `wifi-ids-report.pbix` from the corrected CSVs): all five cards below showed these values. The other measures were not compared one by one.
 
 <!-- headline:start -->
 | Measure | Value | Basis |
 |---|---|---|
-| Best Noisy Accuracy | 97.74 | 3-seed mean, primary split |
-| Context Gain (matched models, pts) | 17.03 | 3-seed mean, primary split |
-| Aggregation Gain (pts) | 11.00 | stage 09 representation test |
-| Beyond-Average Gain (pts) | 4.99 | stage 09 representation test |
-| Shuffle Delta Transformer (pts) | 1.76 | stage 08 shuffle test |
+| Best Noisy Accuracy | 87.78 | single run (seed 42), primary split |
+| Context Gain (matched models, pts) | 18.10 | single run (seed 42), primary split |
+| Aggregation Gain (pts) | 8.37 | stage 09 representation test |
+| Beyond-Average Gain (pts) | 8.33 | stage 09 representation test |
+| Shuffle Delta Transformer (pts) | 0.02 | stage 08 shuffle test |
 <!-- headline:end -->
 
-Note on Beyond-Average Gain: the repo `README.md` says "+5.0 pts" for this step. The two accuracies it comes from (97.97 and 92.98)
-differ by 4.99, so the data gives 4.99, not 5.0. The report shows 4.99.
+Note on the two gains: the repo `README.md` rounds them to "+8.4 pts" and "+8.3 pts". The accuracies they come from
+(69.25, 77.62 and 85.95) give 8.37 and 8.33, which is what the report shows.
 
 ## Report pages
 
@@ -136,7 +139,7 @@ using the matching `Basis (...)` measure.
 
 | # | Page title | Question | Visuals | Basis |
 |---|---|---|---|---|
-| 1 | Which models hold up on noisy traffic? | Does a 10-packet window beat a single packet, and for which models? | Clustered bar: `model` on the axis, `noisy_accuracy` as values, `context` as legend. Cards: Best Noisy Accuracy, Context Gain (matched models, pts). Slicer on `context`. | 3-seed mean, primary split |
+| 1 | Which models hold up on noisy traffic? | Does a 10-packet window beat a single packet, and for which models? | Clustered bar: `model` on the axis, `noisy_accuracy` as values, `context` as legend. Cards: Best Noisy Accuracy, Context Gain (matched models, pts). Slicer on `context`. | single run (seed 42), primary split |
 | 2 | Where does the gain come from? | How much comes from averaging packets and how much from keeping them? | Column chart of `fact_wifi_decomposition` by `step_order`. Cards: Aggregation Gain (pts), Beyond-Average Gain (pts). | stage 09 representation test |
 | 3 | Does packet order matter? | Does shuffling the packets inside a window change accuracy? | Clustered bar: `ordered` and `shuffled` per model. Cards: Shuffle Delta RF (pts), Shuffle Delta Transformer (pts). | stage 08 shuffle test |
 
@@ -147,7 +150,7 @@ Optional pages, each on its own basis. They are real findings from the paper, ke
 | 4 | How fast does accuracy grow with window size? | Line chart of `fact_wifi_window_sweep` (`window_size` x `noisy_accuracy`). | stage 09 window sweep |
 | 5 | How uncertain is the gap? | Clustered bar of `model_seed_std` and `split_std` per model; card Split Gap (pts). | stage 10 split variance |
 
-The repo-activity tables are not on any page: 3 commits on one day is not a trend.
+The repo-activity tables are not on any page: 9 commits on 4 days is not a trend.
 
 Example visual title: `Noisy accuracy by model and context | basis: ` + `[Basis (primary comparison)]`.
 
@@ -169,7 +172,7 @@ Example visual title: `Noisy accuracy by model and context | basis: ` + `[Basis 
 
 The report in Power BI Desktop (`wifi-ids-report.pbix` in this folder). Each page uses one result table, so each has one basis.
 
-**Page 1: Which models hold up on noisy traffic?** (basis: 3-seed mean, primary split)
+**Page 1: Which models hold up on noisy traffic?** (basis: single run (seed 42), primary split)
 
 ![Page 1: noisy accuracy by model and context](screenshots/01-primary-comparison.png)
 
@@ -183,20 +186,20 @@ The report in Power BI Desktop (`wifi-ids-report.pbix` in this folder). Each pag
 
 ### Shot list
 
-To retake a shot or add pages 4 and 5, save to `powerbi/screenshots/` with these names (1600 px wide, light theme).
+To retake a shot or add pages 4 and 5, save to `powerbi/screenshots/` with these names (about 1550 px wide, light theme; the current shots were retaken on 2026-12-13).
 
 | File | Page | The shot must show |
 |---|---|---|
-| `01-primary-comparison.png` | 1 | Bar chart of all 11 model/context rows; cards showing 97.74 and 17.03; the basis text "3-seed mean, primary split" in the title. |
-| `02-aggregation-vs-model.png` | 2 | Three columns (single packet, mean-pooled window, flattened window); cards showing 11.00 and 4.99; the basis text "stage 09 representation test". |
-| `03-packet-order.png` | 3 | Ordered vs shuffled bars for Random Forest and Transformer; cards showing -0.47 and 1.76; the basis text "stage 08 shuffle test". |
+| `01-primary-comparison.png` | 1 | Bar chart of all 11 model/context rows; cards showing 87.78 and 18.10; the basis text "single run (seed 42), primary split" in the title. |
+| `02-aggregation-vs-model.png` | 2 | Three columns (single packet, mean-pooled window, flattened window); cards showing 8.37 and 8.33; the basis text "stage 09 representation test". |
+| `03-packet-order.png` | 3 | Ordered vs shuffled bars for Random Forest and Transformer; cards showing 0.23 and 0.02; the basis text "stage 08 shuffle test". |
 | `04-window-sweep.png` | 4 (optional) | Line through W=1, 2, 5, 10; basis "stage 09 window sweep". |
-| `05-uncertainty.png` | 5 (optional) | Seed std vs split std bars for both models; card showing 3.50; basis "stage 10 split variance". |
+| `05-uncertainty.png` | 5 (optional) | Seed std vs split std bars for all four models; card showing 0.78; basis "stage 10 split variance". |
 
 ## Last export
 
-Data last exported **2026-10-13** from `origin/main` at `e7ce6d7`
-(latest commit `e7ce6d7`, 2026-10-08). Also recorded in `data/export_info.json`.
+Data last exported **2026-12-13** from `fix/missing-value-fill` at `5fd6679`
+(latest commit `5fd6679`, 2026-12-13). Also recorded in `data/export_info.json`.
 
 To refresh after the README results change or new commits land:
 
@@ -223,12 +226,16 @@ If `build_data.py` stops with an error, the README table layout changed; it will
 ## Known caveats
 
 - The results come from README tables, not from re-running the experiments, and the raw result files are not in the repo.
-- The README states the same setting under different bases without explaining the differences (RF single packet: 78.89 / 81.98 / 79.30; Transformer: 94.88 / 93.32 / 94.13). Do not put them on one axis.
-- The window sweep at W=10 (92.8) is not the same number as the mean-pooled window in the representation test (92.98), though both are described in the same README section.
+- The README states the same setting under different bases without explaining the differences (RF single packet: 67.75 / 69.25 / 67.70; Transformer: 82.98 / 84.96 / 84.99). Do not put them on one axis.
+- The window sweep at W=10 (78.7) is not the same number as the mean-pooled window in the representation test (77.62), though both are described in the same README section.
 - The noise is synthetic, and the repo README lists a possible protocol shortcut (`arp.opcode`) and two thin classes. State these on the report.
-- The Context Gain measure was rewritten (see below); its card matched the pandas value in Power BI Desktop on 2026-10-22.
+- The Context Gain measure was rewritten (see below); its card matched the pandas value in Power BI Desktop on 2026-10-22 and, after the correction, on 2026-12-13.
 
 ## Changes from the first version of this pack
+
+- December 2026: rebuilt from the corrected README. The primary table is now labelled a single run (seed 42), as the
+  corrected README states (it was wrongly called a 3-seed mean); the shuffle table's "±" cells are parsed; the variance
+  table now has CNN and LSTM rows and is found under "Uncertainty".
 
 - Added `result_basis` to the five result tables and queries; added the `Basis (...)` measures.
 - Added `build_data.py`, `check_measures.py`, `test_pack.py`.

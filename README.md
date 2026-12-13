@@ -3,72 +3,89 @@
 Companion code for an ablation study on noise-robust Wi-Fi intrusion detection
 using the AWID3 dataset.
 
-**Headline finding:** multi-packet aggregation — not model architecture, and not
-packet ordering — drives noise robustness. A Random Forest on flattened
-10-packet windows outperforms a hyperparameter-tuned Transformer whose
-positional encoding is demonstrably inert on this data.
+> **Correction (December 2026).** The results first published here and in the
+> ICCSIT 2026 presentation were inflated by a preprocessing error. Missing
+> values were filled with a median computed separately for each attack folder,
+> and since the folder is the class label, the filled values hinted at the
+> answer. Stage 02 now fills each feature with a single median taken from
+> training data only, and every number below comes from re-running all stages
+> with that fix. The main conclusion holds; the claim that Random Forest beats
+> the Transformer does not. Details are in [Correction notes](#correction-notes).
 
-**Power BI** — [`powerbi/`](powerbi/) has the data extracts, Power Query, DAX measures, checks and rebuild guide for a report on these results.
+**Headline finding:** multi-packet aggregation drives noise robustness, not
+model architecture and not packet ordering. Given the same 10-packet window,
+Random Forest, CNN, LSTM and a tuned Transformer all land within 1.6 points of
+each other on noisy data, and no model is reliably better than another.
 
 ---
 
 ## Results summary
 
-Noisy-test accuracy, averaged over 3 model seeds on the primary split:
+Noisy-test accuracy, single run (seed 42) on the primary split:
 
-| Model | Single-packet | 10-packet context |
-|---|---|---|
-| Decision Tree | 68.50% | 72.81% |
-| CNN | 71.71% | 95.21% |
-| LSTM | 72.43% | 93.91% |
-| XGBoost | 74.20% | 91.22% |
-| Random Forest | 78.89% | **97.74%** |
-| Transformer (BBOT-tuned) | — | 94.88% |
+| Model | Single-packet | 10-packet context | 10-packet noisy macro-F1 |
+|---|---|---|---|
+| Decision Tree | 56.10% | 57.40% | 0.557 |
+| XGBoost | 61.38% | 80.88% | 0.775 |
+| Random Forest | 67.75% | 85.51% | 0.836 |
+| LSTM | 62.64% | 87.35% | 0.873 |
+| CNN | 60.57% | **87.78%** | 0.877 |
+| Transformer (BBOT-tuned) | — | 82.98% | 0.834 |
 
-Clean-test accuracy is 98.7–99.7% for every model in every condition, so the
-noisy condition is where any meaningful separation appears.
+Clean-test accuracy is 90.3–91.4% for single packets and 93.3–94.8% with
+10-packet context, so the noisy condition is where models separate.
+
+Over 3 model seeds (42, 123, 2024) on the primary split, noisy accuracy is
+LSTM 88.12 ± 1.44, CNN 87.85 ± 0.54, Random Forest 85.95 ± 0.34 and
+Transformer 84.96 ± 1.37. Across data splits these differences are not
+reliable (see [Uncertainty](#uncertainty)).
 
 ### Where the robustness actually comes from
 
-Decomposed via mean-pooling (stage 09), Random Forest, noisy test:
+Decomposed via mean-pooling (stage 09), Random Forest, noisy test, 3 seeds:
 
 | Representation | Input dim | Noisy accuracy |
 |---|---|---|
-| Single packet | 18 | 81.98% |
-| Mean-pooled window | 18 | 92.98% |
-| Flattened window | 180 | 97.97% |
+| Single packet | 18 | 69.25% |
+| Mean-pooled window | 18 | 77.62% |
+| Flattened window | 180 | 85.95% |
 
-- **+11.0 pts** from aggregation alone (noise averaging over redundant packets)
-- **+5.0 pts** from retaining individual packets beyond their average
-- Window-size sweep (W = 1, 2, 5, 10 → 79.3%, 84.6%, 91.5%, 92.8%) shows the
-  decelerating curve a √W noise-reduction account predicts
+- **+8.4 pts** from aggregation alone (averaging the 10 packets)
+- **+8.3 pts** from retaining individual packets beyond their average
+- Window-size sweep (W = 1, 2, 5, 10 → 67.7%, 72.9%, 75.9%, 78.7%) rises at
+  every step and flattens out, as a noise-averaging account predicts
 
 ### Ordering contributes nothing
 
-Shuffling packet order *within* each window (stage 08), noisy accuracy:
+Shuffling packet order *within* each window (stage 08), noisy accuracy, 3 seeds:
 
 | Model | Ordered | Shuffled | Δ |
 |---|---|---|---|
-| Random Forest | 97.97% | 97.50% | −0.47 |
-| Transformer | 93.32% | 95.08% | **+1.76** |
+| Random Forest | 85.95% ± 0.34 | 86.18% ± 0.35 | +0.23 |
+| Transformer | 84.96% ± 1.51 | 84.98% ± 3.37 | +0.02 |
 
-The Transformer performs *better* with order destroyed. Combined with the
-within/between-window variance ratio of 0.058 (packets inside a window are
-~17× more similar to each other than windows are to one another), the
-remaining +5.0 pts above is distributional information, not sequential.
+Neither model changes beyond its seed-to-seed spread. The within/between-window
+variance ratio is 0.337 (packets inside a window are ~3× more similar to each
+other than windows are to one another), so the +8.3 pts above comes from the
+spread of values inside a window, not their order.
 
 ### Uncertainty
 
-Split variance exceeds model-seed variance (stage 10), so error bars must be
-reported across data splits, not just model initialisations:
+Each model was trained on 3 data splits (seeds 42, 7, 2718) × 2 model seeds
+(42, 123) with the same test noise (stage 10, plus CNN and LSTM under the same
+protocol):
 
 | Model | Noisy acc | Model-seed std | Split std |
 |---|---|---|---|
-| Random Forest | 97.63% | 0.152 | 0.576 |
-| Transformer | 94.13% | 1.193 | 1.335 |
+| LSTM | 86.59% | 1.40 | 0.56 |
+| CNN | 86.43% | 1.17 | 1.15 |
+| Random Forest | 85.77% | 0.57 | 0.77 |
+| Transformer | 84.99% | 1.40 | 1.18 |
 
-The 3.50-point gap is ~2.4× the combined across-split std, and Random Forest
-wins on all three splits individually.
+The largest gap between any two models is 1.60 points (LSTM vs Transformer),
+which is 1.23× their combined across-split std. Random Forest leads the
+Transformer by 0.78 points (0.56× the combined std) and on 2 of 3 splits.
+None of these gaps is large enough to call one architecture better.
 
 ---
 
@@ -118,7 +135,7 @@ have run you can re-run any downstream stage independently.
 | Stage | Script | Purpose | Approx. runtime |
 |---|---|---|---|
 | 01 | `01_select_features.py` | Scans raw captures for attack rows; selects 18 features via missingness/variance filtering, XGBoost importance, and correlation pruning | ~10 min |
-| 02 | `02_prepare_data.py` | Session-aware (MAC-grouped) non-overlapping 10-packet windowing, capped stratified sampling, train/val/test split, scaling | ~20 min |
+| 02 | `02_prepare_data.py` | Session-aware (MAC-grouped) non-overlapping 10-packet windowing, missing-value fill (one train-only median per feature), capped stratified sampling, train/val/test split, scaling | ~20 min |
 | 02b | `02b_add_test_noise.py` | Builds the noisy test set using a corruption process deliberately distinct from training augmentation | < 1 min |
 | 03 | `03_train_baselines.py` | DT / RF / XGBoost / CNN / LSTM on single packets — the deployment-realistic primary comparison | ~20 min |
 | 04 | `04_train_transformer.py` | Optuna (TPE) hyperparameter search, then tuned and default Transformers on windowed input | ~45 min |
@@ -180,6 +197,13 @@ the raw data contains casing and spelling drift (`Kr00k` vs `Kr00K`,
 `Rogue_AP` vs `RogueAP`) that would otherwise fragment classes.
 
 ---
+**Missing values are filled without using the label.** About half of all
+feature values are blank, because many fields exist only for some protocols.
+Each blank is filled with one median per feature, computed from training
+windows only. The earlier version used a median per attack folder, which
+leaked the class label (see [Correction notes](#correction-notes)).
+
+---
 
 ## Known limitations
 
@@ -187,11 +211,19 @@ the raw data contains casing and spelling drift (`Kr00k` vs `Kr00K`,
   from measured wireless interference; sign-flipping in particular has no direct
   physical analogue. Claims should be read as robustness to synthetic
   feature-space perturbation, not to characterised RF conditions.
-- **Possible protocol shortcut.** `arp.opcode` alone carries ~43% of feature
-  importance, and attack categories in AWID3 map closely onto distinct
-  protocols. Models may partly be identifying *which protocol is in use* rather
-  than malicious behaviour. This has not been quantified — dropping the top
-  protocol-identifying features and re-measuring is the obvious next test.
+- **Which fields are blank reveals the protocol.** A Random Forest that sees
+  *only* which fields are blank reaches 45.93% clean accuracy, against 8.40%
+  for always guessing the largest class. It recognises protocol groups (SSDP,
+  SSH, Kr00k, Rogue AP) but cannot separate attacks that share a protocol
+  (Deauth, Disassociation, (Re)Association, Botnet). Shuffling the blank
+  pattern so it carries no class information lowers noisy accuracy by 8–10
+  points (Random Forest 85.51% → 77.44%). This is a property of the traffic,
+  not of preprocessing, but models partly identify *which protocol is in use*
+  rather than malicious behaviour.
+- **The split is at window level, not session level.** Windows are built
+  within sessions, but windows from the same session can fall in both train
+  and test. With 23 sessions for 14 classes, a session-level split is not
+  possible on this sample.
 - **Two thin classes.** Rogue AP (130 windows) and SQL Injection (262) are
   limited by the raw data, not by sampling. Rogue AP has ~20 test windows, so
   its per-class metrics carry wide uncertainty.
@@ -200,31 +232,53 @@ the raw data contains casing and spelling drift (`Kr00k` vs `Kr00K`,
   amount of scaler information crosses splits.
 - **Window labels use majority vote**, so windows straddling a normal→attack
   transition are assigned to whichever dominates.
+- **Single runs where stated.** The results summary table is one run per
+  model; tuned vs default Transformer differ by 0.11 points (82.98% vs
+  82.88%), well within run-to-run variation, and on macro-F1 the default is
+  slightly ahead (0.843 vs 0.834).
 
 ---
 
-## Power BI report
+## Correction notes
 
-The results above as a Power BI report, built from the numbers in this README. Each page uses one result table, so each has one basis. Data, Power Query, DAX measures and rebuild steps are in [`powerbi/`](powerbi/).
+What changed, and why:
 
-**Page 1: Which models hold up on noisy traffic?**
+| | Before | After |
+|---|---|---|
+| Missing-value fill | Median per attack folder (= per class) | One median per feature, training data only |
+| Clean accuracy | 98.7–99.7% | 90.3–94.8% |
+| Random Forest, 10-packet, noisy | 97.74% | 85.51% |
+| Transformer (tuned), noisy | 94.88% | 82.98% |
+| Gain from 10-packet context (RF, 3 seeds) | +16.0 pts | +16.7 pts |
+| RF − Transformer across splits | +3.50 pts (2.4× std, 3 of 3 splits) | +0.78 pts (0.56× std, 2 of 3 splits) |
+| Shuffle effect (RF / Transformer) | −0.47 / +1.76 | +0.23 / +0.02 |
+| Window sweep W = 1 → 10 | 79.3% → 92.8% | 67.7% → 78.7% |
+| Optuna-selected Transformer | 3 layers, 4 heads, d=32, ff=64 | 2 layers, 8 heads, d=64, ff=256 |
 
-![Page 1: noisy accuracy by model and context](powerbi/screenshots/01-primary-comparison.png)
+Three statements in the original write-up were wrong independently of the fix:
 
-**Page 2: Where does the gain come from?**
+- The results table was labelled "averaged over 3 model seeds" but showed
+  single runs (seed 42).
+- The variance table was described as 3 model seeds × 3 splits; stage 10 uses
+  2 model seeds.
+- Normal-class *recall* was said to rise under noise. It falls (Random Forest
+  0.974 → 0.929 after the fix, and also in the original results); only
+  precision drops sharply (0.974 → 0.564).
 
-![Page 2: noisy accuracy by representation](powerbi/screenshots/02-aggregation-vs-model.png)
+The Power BI report in [`powerbi/`](powerbi/) has been rebuilt from the corrected
+results.
 
-**Page 3: Does packet order matter?**
-
-![Page 3: ordered vs shuffled noisy accuracy](powerbi/screenshots/03-packet-order.png)
+Unchanged by the fix: adding 10-packet context helps every model, packet
+order does not matter, and no architecture is clearly better than the others.
 
 ---
 
 ## Presentation
 
 Presented orally at the 19th International Conference on Computer Science and Information Technology
-(ICCSIT 2026), Paris, France, September 25-27, 2026 (Paper ID ZX1060).
+(ICCSIT 2026), Paris, France, September 25-27, 2026 (Paper ID ZX1060). The
+slides in [`slides/`](slides/) have been updated with the corrected results;
+slide 2 of each deck explains the correction.
 
 [![Certificate for Oral Presentation, ICCSIT 2026](docs/ICCSIT_2026_Oral_Presentation_Certificate.png)](docs/ICCSIT_2026_Oral_Presentation_Certificate.pdf)
 
