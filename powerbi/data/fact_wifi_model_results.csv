@@ -1,12 +1,12 @@
 model,context,noisy_accuracy,seeds,result_basis,source
-Decision Tree,Single-packet,68.5,3,"3-seed mean, primary split",README.md
-Decision Tree,10-packet,72.81,3,"3-seed mean, primary split",README.md
-CNN,Single-packet,71.71,3,"3-seed mean, primary split",README.md
-CNN,10-packet,95.21,3,"3-seed mean, primary split",README.md
-LSTM,Single-packet,72.43,3,"3-seed mean, primary split",README.md
-LSTM,10-packet,93.91,3,"3-seed mean, primary split",README.md
-XGBoost,Single-packet,74.2,3,"3-seed mean, primary split",README.md
-XGBoost,10-packet,91.22,3,"3-seed mean, primary split",README.md
-Random Forest,Single-packet,78.89,3,"3-seed mean, primary split",README.md
-Random Forest,10-packet,97.74,3,"3-seed mean, primary split",README.md
-Transformer (BBOT-tuned),10-packet,94.88,3,"3-seed mean, primary split",README.md
+Decision Tree,Single-packet,56.1,1,"single run (seed 42), primary split",README.md
+Decision Tree,10-packet,57.4,1,"single run (seed 42), primary split",README.md
+XGBoost,Single-packet,61.38,1,"single run (seed 42), primary split",README.md
+XGBoost,10-packet,80.88,1,"single run (seed 42), primary split",README.md
+Random Forest,Single-packet,67.75,1,"single run (seed 42), primary split",README.md
+Random Forest,10-packet,85.51,1,"single run (seed 42), primary split",README.md
+LSTM,Single-packet,62.64,1,"single run (seed 42), primary split",README.md
+LSTM,10-packet,87.35,1,"single run (seed 42), primary split",README.md
+CNN,Single-packet,60.57,1,"single run (seed 42), primary split",README.md
+CNN,10-packet,87.78,1,"single run (seed 42), primary split",README.md
+Transformer (BBOT-tuned),10-packet,82.98,1,"single run (seed 42), primary split",README.md

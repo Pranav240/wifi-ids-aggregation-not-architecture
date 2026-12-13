@@ -1,3 +1,3 @@
 model,ordered,shuffled,delta,result_basis,source
-Random Forest,97.97,97.5,-0.47,stage 08 shuffle test,README.md
-Transformer,93.32,95.08,1.76,stage 08 shuffle test,README.md
+Random Forest,85.95,86.18,0.23,stage 08 shuffle test,README.md
+Transformer,84.96,84.98,0.02,stage 08 shuffle test,README.md

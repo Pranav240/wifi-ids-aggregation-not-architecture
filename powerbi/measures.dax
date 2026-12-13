@@ -25,7 +25,7 @@ Basis (window sweep) = SELECTEDVALUE ( fact_wifi_window_sweep[result_basis], "MI
 Basis (shuffle test) = SELECTEDVALUE ( fact_wifi_shuffle[result_basis], "MIXED BASES - do not read" )
 Basis (split variance) = SELECTEDVALUE ( fact_wifi_variance[result_basis], "MIXED BASES - do not read" )
 
--- ---- Page 1: primary comparison (3-seed mean, primary split) ----
+-- ---- Page 1: primary comparison (single run (seed 42), primary split) ----
 Best Noisy Accuracy = MAX ( fact_wifi_model_results[noisy_accuracy] )
 -- Compares only models that have both a Single-packet and a 10-packet row (the Transformer has no single-packet row).
 Context Gain (matched models, pts) =

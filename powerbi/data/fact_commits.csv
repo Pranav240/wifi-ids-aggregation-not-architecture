@@ -1,4 +1,10 @@
 repo,sha,author,committed_at,commit_date,message,files_changed,insertions,deletions
+wifi-ids-aggregation-not-architecture,5fd6679,Pranav,2026-12-13T23:11:58+05:30,2026-12-13,Update slides with corrected results,3,2,2
+wifi-ids-aggregation-not-architecture,57b4585,Pranav,2026-12-13T22:43:23+05:30,2026-12-13,Fix label leak in missing-value fill; rebuild figures and README,14,170,97
+wifi-ids-aggregation-not-architecture,f1919b5,Pranav T N,2026-10-22T13:15:14+05:30,2026-10-22,Update citation details in README,1,2,2
+wifi-ids-aggregation-not-architecture,92b54c1,Pranav,2026-10-22T07:38:08Z,2026-10-22,README: show the Power BI report screenshots,1,18,0
+wifi-ids-aggregation-not-architecture,08f7e6b,Pranav,2026-10-22T07:33:01Z,2026-10-22,README: add Presentation section with the ICCSIT 2026 oral presentation certificate,3,9,0
+wifi-ids-aggregation-not-architecture,83706b3,Pranav,2026-10-13T10:10:00Z,2026-10-13,README: link to powerbi/,1,2,0
 wifi-ids-aggregation-not-architecture,a5fd24a,Pranav T N,2026-10-08T19:34:24+05:30,2026-10-08,Add files via upload,1,0,0
 wifi-ids-aggregation-not-architecture,5c0096f,Pranav T N,2026-10-08T19:32:45+05:30,2026-10-08,Add files via upload,4,0,0
-wifi-ids-aggregation-not-architecture,eecc360,Pranav T N,2026-10-08T13:56:18+00:00,2026-10-08,"Add Wi-Fi IDS pipeline, figures, slides and acceptance notification for ICCSIT 2026 paper",23,4310,0
+wifi-ids-aggregation-not-architecture,eecc360,Pranav T N,2026-10-08T13:56:18Z,2026-10-08,"Add Wi-Fi IDS pipeline, figures, slides and acceptance notification for ICCSIT 2026 paper",23,4310,0

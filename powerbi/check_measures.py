@@ -5,7 +5,7 @@ Run:  python powerbi/check_measures.py            (needs pandas; exit code 1 on 
 These are the values the Power BI cards should show. Each function mirrors one DAX
 measure in measures.dax and names it. Every number is printed with its result_basis,
 because the same model has different values under different bases (for example Random
-Forest noisy accuracy is 97.74, 97.97 and 97.63 in three experiments) and the report
+Forest 10-packet noisy accuracy is 85.51, 85.95 and 85.77 in three experiments) and the report
 never puts two bases on one page.
 
 The values come from the result tables in this repo's README.md (the raw result CSVs
@@ -31,7 +31,7 @@ REPO_ROOT = HERE.parent
 # Add a value only when a number genuinely comes from it (keep in step with build_data.py).
 ALLOWED_SOURCES = ("README.md",)
 ALLOWED_BASES = (
-    "3-seed mean, primary split",
+    "single run (seed 42), primary split",
     "stage 09 representation test",
     "stage 09 window sweep",
     "stage 08 shuffle test",
@@ -202,7 +202,7 @@ def main() -> None:
     args = ap.parse_args()
     t = load(args.data)
 
-    print("Headline numbers - the Power BI cards should show these (the five cards matched in Power BI Desktop on 2026-10-22)")
+    print("Headline numbers - the Power BI cards should show these (the five cards matched in Power BI Desktop on 2026-12-13)")
     for name, val, basis in headline(t):
         print(f"  {name:<36} {val:>8.2f}   basis: {basis}")
 

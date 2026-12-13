@@ -265,8 +265,8 @@ Three statements in the original write-up were wrong independently of the fix:
   0.974 → 0.929 after the fix, and also in the original results); only
   precision drops sharply (0.974 → 0.564).
 
-The Power BI report in [`powerbi/`](powerbi/) has not been rebuilt yet and
-still shows the original numbers.
+The Power BI report in [`powerbi/`](powerbi/) has been rebuilt from the corrected
+results.
 
 Unchanged by the fix: adding 10-packet context helps every model, packet
 order does not matter, and no architecture is clearly better than the others.

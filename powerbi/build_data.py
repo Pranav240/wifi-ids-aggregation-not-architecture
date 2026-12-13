@@ -17,8 +17,8 @@ Two kinds of table, two sources:
 
 Every result row carries a result_basis: the experiment the README says the number
 comes from. The same model appears under different bases with different values
-(for example Random Forest noisy accuracy is 97.74, 97.97 and 97.63 in three
-experiments). The report never puts two bases on one page.
+(for example Random Forest 10-packet noisy accuracy is 85.51, 85.95 and 85.77 in
+three experiments). The report never puts two bases on one page.
 
 Usage:
     python powerbi/build_data.py                         # refresh powerbi/data/ from origin/main
@@ -41,11 +41,11 @@ REPO_SLUG = "wifi-ids-aggregation-not-architecture"
 EXCLUDE = "powerbi"
 
 # result_basis values. Each names the README passage the numbers come from.
-B_PRIMARY = "3-seed mean, primary split"      # "Results summary" table
+B_PRIMARY = "single run (seed 42), primary split"  # "Results summary" table
 B_DECOMP = "stage 09 representation test"      # "Where the robustness actually comes from" table
 B_SWEEP = "stage 09 window sweep"              # window-size sweep bullet
 B_SHUFFLE = "stage 08 shuffle test"            # "Ordering contributes nothing" table
-B_SPLITS = "stage 10 split variance"           # "Uncertainty" table
+B_SPLITS = "stage 10 split variance"           # "Uncertainty" table (3 splits x 2 seeds)
 ALLOWED_BASES = (B_PRIMARY, B_DECOMP, B_SWEEP, B_SHUFFLE, B_SPLITS)
 ALLOWED_SOURCES = ("README.md",)
 
@@ -59,8 +59,9 @@ def git(*args: str, binary: bool = False):
 
 # --- README parsing ------------------------------------------------------------
 def num(cell: str) -> float:
-    """'**97.74%**' -> 97.74, '−0.47' -> -0.47, '+1.76' -> 1.76. Raises on anything else."""
-    s = cell.replace("**", "").replace("%", "").replace("−", "-").replace("+", "").strip()
+    """'**87.78%**' -> 87.78, '85.95% ± 0.34' -> 85.95, '−0.47' -> -0.47, '+0.23' -> 0.23.
+    Raises on anything else."""
+    s = cell.split("±")[0].replace("**", "").replace("%", "").replace("−", "-").replace("+", "").strip()
     return float(s)
 
 
@@ -87,13 +88,15 @@ def r2(x: float) -> float:
 
 
 def readme_tables(readme: str) -> dict[str, tuple[list[dict], list[str]]]:
-    seeds = re.search(r"averaged over (\d+) model seeds", readme)
-    if not seeds:
-        raise SystemExit("README.md: 'averaged over N model seeds' sentence not found")
-    n_seeds = int(seeds.group(1))
+    # The results table is one run (README: "Noisy-test accuracy, single run (seed 42) on the
+    # primary split"). An earlier README called it a 3-seed mean, which was wrong.
+    anchor = "Noisy-test accuracy, single run (seed"
+    if anchor not in readme:
+        raise SystemExit(f"README.md: {anchor!r} sentence not found")
+    n_seeds = 1
 
     model_rows = []
-    for cells in table_after(readme, "averaged over"):
+    for cells in table_after(readme, anchor):
         model = cells[0]
         for context, cell in (("Single-packet", cells[1]), ("10-packet", cells[2])):
             if cell.strip("* ") in ("—", "-", ""):
@@ -123,7 +126,7 @@ def readme_tables(readme: str) -> dict[str, tuple[list[dict], list[str]]]:
                                  delta=num(cells[3]), result_basis=B_SHUFFLE, source="README.md"))
 
     var_rows = []
-    for cells in table_after(readme, "Split variance exceeds model-seed variance"):
+    for cells in table_after(readme, "Each model was trained on 3 data splits"):
         var_rows.append(dict(model=cells[0], noisy_accuracy=num(cells[1]), model_seed_std=num(cells[2]),
                              split_std=num(cells[3]), result_basis=B_SPLITS, source="README.md"))
 
