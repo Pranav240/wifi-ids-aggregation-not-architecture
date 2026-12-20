@@ -87,6 +87,32 @@ which is 1.23× their combined across-split std. Random Forest leads the
 Transformer by 0.78 points (0.56× the combined std) and on 2 of 3 splits.
 None of these gaps is large enough to call one architecture better.
 
+### LightGBM vs XGBoost (added December 2026)
+
+LightGBM does better on the full noisy test set, but not reliably on test
+windows the models have never seen (stage 12). Noisy accuracy with 10-packet
+context, 3 data splits × 2 model seeds, mean ± split std:
+
+| Model | All test windows | Macro-F1 | Windows with no copy in training |
+|---|---|---|---|
+| XGBoost | 81.86% ± 1.04 | 0.790 | 92.74% ± 0.35 |
+| LightGBM, same settings | 84.83% ± 0.31 | 0.822 | 93.40% ± 0.59 |
+| LightGBM, library defaults | 81.67% ± 0.60 | 0.793 | 91.58% ± 0.30 |
+
+- **The gain is mostly on copied windows.** About 36% of test windows are exact
+  copies of a training window, and 86% of LightGBM's extra correct answers are
+  on those. The full-set gap (+2.97 points) passes the rule set before the run:
+  ahead on all 3 splits and over 2× the combined split std. Without the copies
+  the gap is +0.67 points and fails it.
+- **It depends on the settings.** With library defaults LightGBM is level with
+  XGBoost on all windows and 1.16 points behind on uncopied ones.
+- **On clean data there is no reliable difference** (95.19% vs 95.12%).
+- **Single packets:** 62.57% vs 61.38% noisy, one run, so no claim is made.
+
+Neither model was tuned. LightGBM uses XGBoost's number of trees, depth and
+learning rate. The fill and scaling are refitted on each split's training
+windows, so these rows are not directly comparable with the table above.
+
 ---
 
 ## Setup
@@ -145,6 +171,7 @@ have run you can re-run any downstream stage independently.
 | 08 | `08_shuffle_test.py` | **Decisive:** shuffles packet order within windows to test whether ordering matters at all | ~20 min |
 | 09 | `09_mean_pooling.py` | Mean-pooling baseline and window-size sweep — decomposes the aggregation effect | ~5 min |
 | 10 | `10_split_variance.py` | Re-splits with 3 split seeds to measure split-induced variance | ~15 min |
+| 12 | `12_lightgbm_benchmark.py` | LightGBM vs XGBoost on identical terms, with leak checks and a score on test windows that have no copy in training | ~30 min |
 
 Runtimes are for CPU on a typical laptop; TensorFlow is CPU-only on native
 Windows.
@@ -164,6 +191,7 @@ data/results/
   shuffle_test/         ordered vs shuffled + verdict JSON
   mean_pooling/         representation comparison + window-size sweep
   split_variance/       variance decomposition + gap analysis
+  lightgbm_benchmark/   LightGBM vs XGBoost: every run, reports, verdict JSON
 figures/                publication PNGs (300 DPI)
 ```
 
@@ -224,6 +252,14 @@ leaked the class label (see [Correction notes](#correction-notes)).
   within sessions, but windows from the same session can fall in both train
   and test. With 23 sessions for 14 classes, a session-level split is not
   possible on this sample.
+- **Many test rows are exact copies of training rows.** On the primary split
+  this is 677 of 1,857 ten-packet windows (36.5%) and 8,793 of 18,570 single
+  packets (47.4%), including every Kr00k and Rogue AP window and about 90% of
+  Deauth and Disassociation. It affects every model in this README. Only stage
+  12 also reports results without the copies.
+- **Features were chosen before the split.** Stage 01 picks the 18 features
+  using labelled rows that can later fall in the test set, and ranks them by
+  XGBoost importance, which may favour XGBoost.
 - **Two thin classes.** Rogue AP (130 windows) and SQL Injection (262) are
   limited by the raw data, not by sampling. Rogue AP has ~20 test windows, so
   its per-class metrics carry wide uncertainty.
