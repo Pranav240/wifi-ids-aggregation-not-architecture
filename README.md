@@ -16,6 +16,9 @@ using the AWID3 dataset.
 model architecture and not packet ordering. Given the same 10-packet window,
 Random Forest, CNN, LSTM and a tuned Transformer all land within 1.6 points of
 each other on noisy data, and no model is reliably better than another.
+Scored only on test windows that are not copies of training windows (stage
+13), context still helps every model and packet order still does not matter,
+but the Transformer falls 2.2–3.8 points behind Random Forest, CNN and LSTM.
 
 ---
 
@@ -87,6 +90,78 @@ which is 1.23× their combined across-split std. Random Forest leads the
 Transformer by 0.78 points (0.56× the combined std) and on 2 of 3 splits.
 None of these gaps is large enough to call one architecture better.
 
+### LightGBM vs XGBoost (added December 2026)
+
+LightGBM does better on the full noisy test set, but not reliably on test
+windows the models have never seen (stage 12). Noisy accuracy with 10-packet
+context, 3 data splits × 2 model seeds, mean ± split std:
+
+| Model | All test windows | Macro-F1 | Windows with no copy in training |
+|---|---|---|---|
+| XGBoost | 81.86% ± 1.04 | 0.790 | 92.74% ± 0.35 |
+| LightGBM, same settings | 84.83% ± 0.31 | 0.822 | 93.40% ± 0.59 |
+| LightGBM, library defaults | 81.67% ± 0.60 | 0.793 | 91.58% ± 0.30 |
+
+- **The gain is mostly on copied windows.** About 36% of test windows are exact
+  copies of a training window, and 86% of LightGBM's extra correct answers are
+  on those. The full-set gap (+2.97 points) passes the rule set before the run:
+  ahead on all 3 splits and over 2× the combined split std. Without the copies
+  the gap is +0.67 points and fails it.
+- **It depends on the settings.** With library defaults LightGBM is level with
+  XGBoost on all windows and 1.16 points behind on uncopied ones.
+- **On clean data there is no reliable difference** (95.19% vs 95.12%).
+- **Single packets:** 62.57% vs 61.38% noisy, one run, so no claim is made.
+
+Neither model was tuned. LightGBM uses XGBoost's number of trees, depth and
+learning rate. The fill and scaling are refitted on each split's training
+windows, so these rows are not directly comparable with the table above.
+
+### Re-scored without copied test windows (added December 2026)
+
+Stage 13 retrains every model exactly as published and scores it again on the
+test windows that have no exact copy in training (1,167–1,184 of 1,857 per
+split). Every Kr00k and Rogue AP test window is a copy, so these results cover
+12 of the 14 classes and do not replace the tables above. Before anything else
+ran, Decision Tree, Random Forest and XGBoost reproduced their published noisy
+accuracy exactly.
+
+Noisy accuracy, 10-packet context, 3 data splits × 2 model seeds, mean ± split
+std:
+
+| Model | All test windows | Without copies | Macro-F1 without copies |
+|---|---|---|---|
+| Random Forest | 85.93% ± 0.88 | 96.28% ± 0.62 | 0.930 |
+| CNN | 88.71% ± 1.78 | 95.94% ± 0.22 | 0.932 |
+| LSTM | 88.13% ± 0.50 | 94.63% ± 0.31 | 0.913 |
+| LightGBM | 84.83% ± 0.31 | 93.40% ± 0.59 | 0.898 |
+| XGBoost | 81.86% ± 1.04 | 92.74% ± 0.35 | 0.882 |
+| Transformer (tuned) | 85.24% ± 1.13 | 92.47% ± 0.53 | 0.895 |
+| Decision Tree | 60.50% ± 0.57 | 68.88% ± 2.26 | 0.607 |
+
+The four claims, judged by rules fixed before the run:
+
+| Claim | All test windows | Without copies |
+|---|---|---|
+| 10-packet context helps every model | holds | holds |
+| Random Forest gains from averaging, then from individual packets | holds (67.71% → 79.63% → 85.93%) | holds (78.78% → 85.16% → 96.28%) |
+| Shuffling packet order costs at most 1 point | fails (Transformer 1.41) | holds (Random Forest 0.10, Transformer −0.05) |
+| No model reliably better than another | fails | fails |
+
+- **The Transformer falls behind.** Without copies, Random Forest, CNN and LSTM
+  each lead it on all 3 splits, by 2.17–3.81 points, more than 2× the combined
+  split std. Its settings were tuned on validation data that contains copies.
+- **Copies are the hard windows, not easy ones.** Accuracy rises without them,
+  because they are concentrated in classes these 18 features cannot separate.
+  One window occurs 1,038 times labelled Kr00k and 557 times labelled
+  Disassociation.
+- **Individual packets matter more than averaging once copies are removed:**
+  +6.38 points from averaging and +11.12 from keeping each packet.
+- **Read the verdicts with care.** 21 pairs were compared, so one can pass by
+  chance. Neural network runs do not repeat exactly: on all test windows this
+  re-run calls LSTM better than the Transformer, while the stage 10 table above
+  does not. The 1-point shuffle limit is below the Transformer's seed spread
+  (1.59), so the failure on all windows is not decisive either.
+
 ---
 
 ## Setup
@@ -145,6 +220,8 @@ have run you can re-run any downstream stage independently.
 | 08 | `08_shuffle_test.py` | **Decisive:** shuffles packet order within windows to test whether ordering matters at all | ~20 min |
 | 09 | `09_mean_pooling.py` | Mean-pooling baseline and window-size sweep — decomposes the aggregation effect | ~5 min |
 | 10 | `10_split_variance.py` | Re-splits with 3 split seeds to measure split-induced variance | ~15 min |
+| 12 | `12_lightgbm_benchmark.py` | LightGBM vs XGBoost on identical terms, with leak checks and a score on test windows that have no copy in training | ~30 min |
+| 13 | `13_rescore_without_copies.py` | Retrains every model as published and re-checks the four main claims on test windows that are not copies of training windows; saves every prediction | ~40 min |
 
 Runtimes are for CPU on a typical laptop; TensorFlow is CPU-only on native
 Windows.
@@ -164,6 +241,8 @@ data/results/
   shuffle_test/         ordered vs shuffled + verdict JSON
   mean_pooling/         representation comparison + window-size sweep
   split_variance/       variance decomposition + gap analysis
+  lightgbm_benchmark/   LightGBM vs XGBoost: every run, reports, verdict JSON
+  rescore_without_copies/  every run and prediction, claims verdict JSON
 figures/                publication PNGs (300 DPI)
 ```
 
@@ -224,6 +303,17 @@ leaked the class label (see [Correction notes](#correction-notes)).
   within sessions, but windows from the same session can fall in both train
   and test. With 23 sessions for 14 classes, a session-level split is not
   possible on this sample.
+- **Many test rows are exact copies of training rows.** On the primary split
+  this is 677 of 1,857 ten-packet windows (36.5%) and 8,793 of 18,570 single
+  packets (47.4%), including every Kr00k and Rogue AP window and about 90% of
+  Deauth and Disassociation. It affects every model in this README. Stages
+  12 and 13 also report results without the copies.
+- **Two classes share identical windows.** One window occurs 1,038 times as
+  Kr00k and 557 times as Disassociation, so no model can tell those apart on
+  these features.
+- **Features were chosen before the split.** Stage 01 picks the 18 features
+  using labelled rows that can later fall in the test set, and ranks them by
+  XGBoost importance, which may favour XGBoost.
 - **Two thin classes.** Rogue AP (130 windows) and SQL Injection (262) are
   limited by the raw data, not by sampling. Rogue AP has ~20 test windows, so
   its per-class metrics carry wide uncertainty.
@@ -270,6 +360,9 @@ results.
 
 Unchanged by the fix: adding 10-packet context helps every model, packet
 order does not matter, and no architecture is clearly better than the others.
+Stage 13 supports the first two on test windows that are not copies of
+training windows, but not the third: there the Transformer is behind Random
+Forest, CNN and LSTM.
 
 ---
 
